@@ -48,7 +48,7 @@ public class BookingServiceImpl implements BookingService {
     public BookingDto approve(long userId, long id, boolean approved) {
         Booking booking = booking(id);
         if (booking.getItem().getOwner().getId() != userId) {
-            throw new NotFoundException("Booking not found");
+            throw new ForbiddenException("Only owner can approve booking");
         }
         if (booking.getStatus() != BookingStatus.WAITING) {
             throw new IllegalArgumentException("Booking already processed");
