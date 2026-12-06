@@ -1,6 +1,7 @@
 package ru.practicum.shareit.item;
 
 import java.util.List;
+import ru.practicum.shareit.item.dto.CommentDto;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 import ru.practicum.shareit.item.dto.ItemDto;
@@ -37,8 +38,8 @@ public class ItemController {
 
     // Возвращает информацию о вещи по её идентификатору
     @GetMapping("/{itemId}")
-    public ItemDto get(@PathVariable long itemId) {
-        return service.get(itemId);
+    public ItemDto get(@RequestHeader("X-Sharer-User-Id") long userId, @PathVariable long itemId) {
+        return service.get(userId, itemId);
     }
 
     // Возвращает список всех вещей указанного владельца
@@ -52,5 +53,11 @@ public class ItemController {
     @GetMapping("/search")
     public List<ItemDto> search(@RequestParam String text) {
         return service.search(text);
+    }
+    // Добавляет отзыв арендатора
+    @PostMapping("/{itemId}/comment")
+    public CommentDto comment(@RequestHeader("X-Sharer-User-Id") long userId,
+                              @PathVariable long itemId, @Valid @RequestBody CommentDto dto) {
+        return service.comment(userId, itemId, dto);
     }
 }
