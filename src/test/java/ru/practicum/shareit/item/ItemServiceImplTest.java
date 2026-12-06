@@ -1,21 +1,34 @@
 package ru.practicum.shareit.item;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
 import ru.practicum.shareit.item.dto.ItemDto;
 import ru.practicum.shareit.user.User;
-import ru.practicum.shareit.user.UserStorage;
+import ru.practicum.shareit.user.UserRepository;
 import ru.practicum.shareit.exception.NotFoundException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 // Тестирование сервиса управления вещами
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
 class ItemServiceImplTest {
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private ItemService service;
 
     @Test
     void createsSearchesAndRestrictsUpdates() {
 
         // Создаёт хранилище пользователей
-        UserStorage users = new UserStorage();
+
 
         // Создаёт владельца вещи
         User owner = new User();
@@ -42,7 +55,7 @@ class ItemServiceImplTest {
         users.save(other);
 
         // Создаёт сервис вещей с хранилищами вещей и пользователей
-        ItemService service = new ItemServiceImpl(new ItemStorage(), users);
+
 
         // Создаёт DTO новой вещи
         ItemDto input = new ItemDto();
