@@ -1,3 +1,4 @@
+
 package ru.practicum.shareit.exception;
 
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +19,14 @@ public class ErrorHandler {
     public ResponseEntity<Map<String, String>> handleNotFound(NotFoundException e) {
         log.warn("Объект не найден: {}", e.getMessage());
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("error", e.getMessage()));
+    }
+
+    // Обрабатывает ошибки отсутствия прав доступа
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<Map<String, String>> handleForbidden(ForbiddenException e) {
+        log.warn("Доступ запрещён: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Map.of("error", e.getMessage()));
     }
 
@@ -51,7 +60,8 @@ public class ErrorHandler {
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleIntegrity(Exception e) {
         log.warn("Конфликт данных: {}", e.getMessage());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Data conflict"));
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "Data conflict"));
     }
 
     // Обрабатывает все остальные непредвиденные исключения
