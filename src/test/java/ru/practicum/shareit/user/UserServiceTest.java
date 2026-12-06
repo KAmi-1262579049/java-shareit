@@ -1,19 +1,29 @@
 package ru.practicum.shareit.user;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
 import ru.practicum.shareit.exception.ConflictException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 // Тестирование сервиса управления пользователями
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
 class UserServiceTest {
+
+    @Autowired
+    private UserService service;
 
     // Проверяет уникальность email и частичное обновление пользователя
     @Test
     void rejectsDuplicateEmailAndSupportsPatch() {
         // Создание сервиса с хранилищем пользователей
-        UserService service = new UserService(new UserStorage());
+
 
         // Создание DTO нового пользователя
         UserDto input = new UserDto();
