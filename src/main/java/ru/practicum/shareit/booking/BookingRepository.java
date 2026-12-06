@@ -1,0 +1,21 @@
+package ru.practicum.shareit.booking;
+
+import java.util.List;
+import java.time.LocalDateTime;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+// Репозиторий бронирований
+public interface BookingRepository extends JpaRepository<Booking, Long> {
+    // Бронирования арендатора
+    List<Booking> findByBookerIdOrderByStartDesc(long id);
+
+    // Бронирования владельца
+    List<Booking> findByItemOwnerIdOrderByStartDesc(long id);
+
+    // Подтверждённые бронирования вещи
+    List<Booking> findByItemIdAndStatusOrderByStartDesc(long id, BookingStatus status);
+
+    // Проверяет завершённую аренду
+    boolean existsByItemIdAndBookerIdAndStatusAndEndBefore(long itemId, long bookerId,
+                                                           BookingStatus status, LocalDateTime end);
+}

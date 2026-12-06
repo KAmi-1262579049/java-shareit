@@ -1,28 +1,39 @@
 package ru.practicum.shareit.item;
 
 import java.util.List;
-import java.util.Locale;
+import java.time.LocalDateTime;
+import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Transactional;
+import ru.practicum.shareit.booking.Booking;
+import ru.practicum.shareit.booking.BookingRepository;
+import ru.practicum.shareit.booking.BookingStatus;
+import ru.practicum.shareit.booking.dto.BookingShortDto;
+import ru.practicum.shareit.item.dto.CommentDto;
+import ru.practicum.shareit.item.model.Comment;
+import ru.practicum.shareit.user.User;
 import org.springframework.stereotype.Service;
 import ru.practicum.shareit.exception.NotFoundException;
 import ru.practicum.shareit.item.dto.ItemDto;
 import ru.practicum.shareit.item.model.Item;
-import ru.practicum.shareit.user.UserStorage;
+import ru.practicum.shareit.user.UserRepository;
 
 // Сервис для управления вещами
 @Service
+@Transactional
+@RequiredArgsConstructor
 public class ItemServiceImpl implements ItemService {
 
     // Хранилище вещей
-    private final ItemStorage items;
+    private final ItemRepository items;
 
     // Хранилище пользователей
-    private final UserStorage users;
+    private final UserRepository users;
 
-    // Инициализирует сервис с хранилищами вещей и пользователей
-    public ItemServiceImpl(ItemStorage items, UserStorage users) {
-        this.items = items;
-        this.users = users;
-    }
+    // Репозиторий бронирований
+    private final BookingRepository bookings;
+
+    // Репозиторий отзывов
+    private final CommentRepository comments;
 
     // Создаёт новую вещь и назначает её владельца
     @Override
@@ -34,14 +45,15 @@ public class ItemServiceImpl implements ItemService {
         }
 
         Item i = ItemMapper.toItem(dto);
-        i.setOwner(users.get(userId));
+        i.setId(null);
+        i.setOwner(user(userId));
         return ItemMapper.toDto(items.save(i));
     }
 
     // Обновляет данные вещи, если пользователь является её владельцем
     @Override
     public ItemDto update(long userId, long itemId, ItemDto dto) {
-        Item i = items.get(itemId);
+        Item i = item(itemId);
 
         if (i.getOwner().getId() != userId) {
             throw new NotFoundException("Item is not owned by user");
@@ -70,18 +82,18 @@ public class ItemServiceImpl implements ItemService {
 
     // Возвращает информацию о вещи по её идентификатору
     @Override
-    public ItemDto get(long itemId) {
-        return ItemMapper.toDto(items.get(itemId));
+    public ItemDto get(long userId, long itemId) {
+        Item i = item(itemId);
+        return details(i, i.getOwner().getId() == userId);
     }
 
     // Возвращает список всех вещей указанного владельца
     @Override
     public List<ItemDto> getByOwner(long userId) {
-        users.get(userId);
+        user(userId);
 
-        return items.all().stream()
-                .filter(i -> i.getOwner().getId() == userId)
-                .map(ItemMapper::toDto)
+        return items.findByOwnerIdOrderByIdAsc(userId).stream()
+                .map(i -> details(i, true))
                 .toList();
     }
 
@@ -92,13 +104,58 @@ public class ItemServiceImpl implements ItemService {
             return List.of();
         }
 
-        String q = text.toLowerCase(Locale.ROOT);
+        return items.search(text).stream().map(ItemMapper::toDto).toList();
+    }
 
-        return items.all().stream()
-                .filter(i -> Boolean.TRUE.equals(i.getAvailable()))
-                .filter(i -> i.getName().toLowerCase(Locale.ROOT).contains(q)
-                        || i.getDescription().toLowerCase(Locale.ROOT).contains(q))
-                .map(ItemMapper::toDto)
-                .toList();
+    // Добавляет отзыв после завершённой подтверждённой аренды
+    @Override
+    public CommentDto comment(long userId, long itemId, CommentDto dto) {
+        User author = user(userId);
+        Item item = item(itemId);
+        if (dto.getText() == null || dto.getText().isBlank() || !bookings
+                .existsByItemIdAndBookerIdAndStatusAndEndBefore(itemId, userId,
+                        BookingStatus.APPROVED, LocalDateTime.now())) {
+            throw new IllegalArgumentException("Comment is not allowed");
+        }
+        Comment comment = new Comment();
+        comment.setText(dto.getText());
+        comment.setAuthor(author);
+        comment.setItem(item);
+        comment.setCreated(LocalDateTime.now());
+        return CommentMapper.toDto(comments.save(comment));
+    }
+
+    // Добавляет отзывы и даты аренды в ответ
+    private ItemDto details(Item item, boolean owner) {
+        ItemDto dto = ItemMapper.toDto(item);
+        dto.setComments(comments.findByItemIdOrderByCreatedAsc(item.getId()).stream()
+                .map(CommentMapper::toDto).toList());
+        if (owner) {
+            LocalDateTime now = LocalDateTime.now();
+            List<Booking> list = bookings.findByItemIdAndStatusOrderByStartDesc(item.getId(),
+                    BookingStatus.APPROVED);
+            list.stream().filter(b -> !b.getStart().isAfter(now)).findFirst()
+                    .map(this::shortBooking).ifPresent(dto::setLastBooking);
+            list.stream().filter(b -> b.getStart().isAfter(now))
+                    .min(java.util.Comparator.comparing(Booking::getStart))
+                    .map(this::shortBooking).ifPresent(dto::setNextBooking);
+        }
+        return dto;
+    }
+
+    // Преобразует бронирование в краткий DTO
+    private BookingShortDto shortBooking(Booking booking) {
+        return new BookingShortDto(booking.getId(), booking.getBooker().getId(),
+                booking.getStart(), booking.getEnd());
+    }
+
+    // Находит пользователя
+    private User user(long id) {
+        return users.findById(id).orElseThrow(() -> new NotFoundException("User not found"));
+    }
+
+    // Находит вещь
+    private Item item(long id) {
+        return items.findById(id).orElseThrow(() -> new NotFoundException("Item not found"));
     }
 }
