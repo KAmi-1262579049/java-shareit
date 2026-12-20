@@ -64,4 +64,34 @@ class GatewayControllerTest {
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(client);
     }
+    // Проверяет ошибки валидации до обращения к серверу
+    @ParameterizedTest
+    @MethodSource("invalidEndpoints")
+    void rejectsInvalidInput(String method, String path, String body) throws Exception {
+        mvc.perform(request(HttpMethod.valueOf(method), path).header("X-Sharer-User-Id", 1)
+                .contentType("application/json").content(body)).andExpect(status().isBadRequest());
+        verifyNoInteractions(client);
+    }
+
+    static Stream<Arguments> invalidEndpoints() {
+        return Stream.of(
+                Arguments.of("PATCH", "/users/1", "{\"name\":\" \"}"),
+                Arguments.of("PATCH", "/users/1", "{\"email\":\"bad\"}"),
+                Arguments.of("PATCH", "/users/1", "{\"name\":\"Valid\",\"email\":\"bad\"}"),
+                Arguments.of("PATCH", "/items/1", "{\"name\":\" \"}"),
+                Arguments.of("PATCH", "/items/1", "{\"description\":\" \"}"),
+                Arguments.of("PATCH", "/items/1", "{\"name\":\"Tool\",\"description\":\" \"}"),
+                Arguments.of("GET", "/bookings?state=UNKNOWN", ""),
+                Arguments.of("GET", "/requests/all?from=-1", ""),
+                Arguments.of("GET", "/users/0", ""),
+                Arguments.of("POST", "/bookings", "{\"itemId\":1,\"start\":\"2099-01-02T10:00:00\","
+                        + "\"end\":\"2099-01-01T10:00:00\"}"));
+    }
+
+    @Test
+    void handlesUnavailableServer() throws Exception {
+        when(client.send(any(), anyString(), nullable(Long.class), nullable(Object.class), anyMap()))
+                .thenThrow(new org.springframework.web.client.ResourceAccessException("Unavailable"));
+        mvc.perform(get("/users")).andExpect(status().isServiceUnavailable());
+    }
 }
