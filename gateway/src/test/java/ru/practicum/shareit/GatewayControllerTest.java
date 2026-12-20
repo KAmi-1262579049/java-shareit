@@ -1,3 +1,4 @@
+
 package ru.practicum.shareit;
 
 import java.util.stream.Stream;
@@ -21,8 +22,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Проверяет маршрутизацию и валидацию всех публичных эндпоинтов
 @WebMvcTest
 class GatewayControllerTest {
+
     @Autowired
     private MockMvc mvc;
+
     @MockBean
     private BaseClient client;
 
@@ -64,6 +67,7 @@ class GatewayControllerTest {
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(client);
     }
+
     // Проверяет ошибки валидации до обращения к серверу
     @ParameterizedTest
     @MethodSource("invalidEndpoints")
