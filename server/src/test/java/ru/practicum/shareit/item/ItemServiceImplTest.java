@@ -1,57 +1,95 @@
-package ru.practicum.shareit.request;
+package ru.practicum.shareit.item;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-import ru.practicum.shareit.item.ItemService;
 import ru.practicum.shareit.item.dto.ItemDto;
-import ru.practicum.shareit.request.dto.ItemRequestDto;
-import ru.practicum.shareit.user.UserDto;
-import ru.practicum.shareit.user.UserService;
+import ru.practicum.shareit.user.User;
+import ru.practicum.shareit.user.UserRepository;
 import ru.practicum.shareit.exception.NotFoundException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// Проверяет запросы и ответы с реальной тестовой базой
+// Тестирование сервиса управления вещами
 @SpringBootTest
 @ActiveProfiles("test")
 @Transactional
-class ItemRequestServiceTest {
+class ItemServiceImplTest {
+
     @Autowired
-    private ItemRequestService requests;
+    private UserRepository users;
+
     @Autowired
-    private UserService users;
-    @Autowired
-    private ItemService items;
+    private ItemService service;
 
     @Test
-    void createsListsAndAnswersRequests() {
-        long author = user("author");
-        long owner = user("owner");
-        ItemRequestDto input = new ItemRequestDto();
-        input.setDescription("Need a drill");
-        long id = requests.create(author, input).getId();
-        long newer = requests.create(author, input).getId();
-        assertEquals(newer, requests.own(author).getFirst().getId());
-        assertEquals(2, requests.all(owner, 0, 10).size());
-        assertTrue(requests.all(author, 0, 10).isEmpty());
-        ItemDto item = new ItemDto();
-        item.setName("Drill");
-        item.setDescription("Electric drill");
-        item.setAvailable(true);
-        item.setRequestId(id);
-        long itemId = items.create(owner, item).getId();
-        assertEquals(itemId, requests.get(owner, id).getItems().getFirst().id());
-        assertEquals(owner, requests.get(author, id).getItems().getFirst().ownerId());
-        assertThrows(NotFoundException.class, () -> requests.get(owner, Long.MAX_VALUE));
-    }
+    void createsSearchesAndRestrictsUpdates() {
 
-    private long user(String name) {
-        UserDto dto = new UserDto();
-        dto.setName(name);
-        dto.setEmail(name + "@example.com");
-        return users.create(dto).getId();
+        // Создаёт хранилище пользователей
+
+        // Создаёт владельца вещи
+        User owner = new User();
+
+        // Устанавливает имя владельца
+        owner.setName("Owner");
+
+        // Устанавливает электронную почту владельца
+        owner.setEmail("owner@example.com");
+
+        // Сохраняет владельца в хранилище
+        users.save(owner);
+
+        // Создаёт второго пользователя
+        User other = new User();
+
+        // Устанавливает имя второго пользователя
+        other.setName("Other");
+
+        // Устанавливает электронную почту второго пользователя
+        other.setEmail("other@example.com");
+
+        // Сохраняет второго пользователя
+        users.save(other);
+
+        // Создаёт сервис вещей с хранилищами вещей и пользователей
+
+        // Создаёт DTO новой вещи
+        ItemDto input = new ItemDto();
+
+        // Устанавливает название вещи
+        input.setName("Drill");
+
+        // Устанавливает описание вещи
+        input.setDescription("Electric drill");
+
+        // Устанавливает доступность вещи для аренды
+        input.setAvailable(true);
+
+        // Создаёт вещь от имени владельца
+        ItemDto created = service.create(owner.getId(), input);
+
+        // Проверяет поиск вещи без учёта регистра
+        assertEquals(1, service.search("DRILL").size());
+
+        // Проверяет наличие вещи в списке владельца
+        assertEquals(1, service.getByOwner(owner.getId()).size());
+
+        // Проверяет запрет редактирования вещи другим пользователем
+        assertThrows(NotFoundException.class,
+                () -> service.update(other.getId(), created.getId(), input));
+
+        // Создаёт DTO для частичного обновления вещи
+        ItemDto patch = new ItemDto();
+
+        // Устанавливает статус недоступности вещи
+        patch.setAvailable(false);
+
+        // Обновляет вещь от имени владельца
+        service.update(owner.getId(), created.getId(), patch);
+
+        // Проверяет отсутствие недоступной вещи в результатах поиска
+        assertTrue(service.search("drill").isEmpty());
     }
 }
