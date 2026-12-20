@@ -3,6 +3,8 @@ package ru.practicum.shareit.item.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import java.util.List;
+import ru.practicum.shareit.booking.dto.BookingShortDto;
 
 // DTO для передачи данных о вещи через API
 @Data
@@ -25,4 +27,13 @@ public class ItemDto {
 
     // Идентификатор запроса, по которому была добавлена вещь
     private Long requestId;
+
+    // Последнее бронирование
+    private BookingShortDto lastBooking;
+
+    // Следующее бронирование
+    private BookingShortDto nextBooking;
+
+    // Отзывы о вещи
+    private List<CommentDto> comments = List.of();
 }
