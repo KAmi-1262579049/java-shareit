@@ -31,3 +31,26 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# Maven
+target/
+*.class
+
+# Logs
+*.log
+logs/
+reports/
+
+# Archives
+*.zip
+
+# OS
+.DS_Store
+Thumbs.db
